@@ -109,6 +109,8 @@ python scripts/taobao.py session --task-id my-task
 
 ```bash
 pip install -r requirements.txt
+python -m playwright install firefox
+# 可选（仅 --browser chromium 时需要）
 python -m playwright install chromium
 ```
 

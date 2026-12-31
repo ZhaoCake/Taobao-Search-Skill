@@ -43,6 +43,7 @@ class BrowserAdapter:
         self._browser: Browser | None = None
         self._context: BrowserContext | None = None
         self._page: Page | None = None
+        self._user_agent: str = ""
         self._slider_solver = SliderSolver(method="ddddocr")
 
     # ──────────────────────────────────────────────
@@ -55,34 +56,77 @@ class BrowserAdapter:
 
         self.artifact_dir.mkdir(parents=True, exist_ok=True)
 
-        # Wrap Playwright with stealth — injects 20 anti-detection evasion patches
-        self._playwright = Stealth(
-            navigator_languages_override=("zh-CN", "zh"),
-            navigator_platform_override="Win32",
-            navigator_vendor_override="Google Inc.",
-            webgl_vendor_override="Intel Inc.",
-            webgl_renderer_override="Intel Iris OpenGL Engine",
-        ).use_sync(sync_playwright()).start()
+        # Build a browser-consistent identity (UA + stealth patches)
+        if self.browser_name == "firefox":
+            ff_ver = random.choice(["135.0", "134.0", "133.0", "132.0"])
+            self._user_agent = (
+                f"Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:{ff_ver}) "
+                f"Gecko/20100101 Firefox/{ff_ver}"
+            )
+            stealth_options: dict[str, Any] = dict(
+                navigator_languages_override=("zh-CN", "zh"),
+                navigator_platform_override="Win32",
+                webgl_vendor_override="Intel Inc.",
+                webgl_renderer_override="Intel Iris OpenGL Engine",
+                # Firefox has no Chrome-only globals / client hints / plugins
+                chrome_app=False,
+                chrome_csi=False,
+                chrome_load_times=False,
+                chrome_runtime=False,
+                hairline=False,
+                media_codecs=False,
+                navigator_user_agent_data=False,
+                navigator_vendor=False,
+                navigator_plugins=False,
+                sec_ch_ua=False,
+            )
+        else:
+            chrome_ver = random.choice(["131.0.0.0", "130.0.0.0", "129.0.0.0", "128.0.0.0"])
+            self._user_agent = (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                f"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{chrome_ver} Safari/537.36"
+            )
+            stealth_options = dict(
+                navigator_languages_override=("zh-CN", "zh"),
+                navigator_platform_override="Win32",
+                navigator_vendor_override="Google Inc.",
+                webgl_vendor_override="Intel Inc.",
+                webgl_renderer_override="Intel Iris OpenGL Engine",
+            )
+
+        # Wrap Playwright with stealth — injects anti-detection evasion patches
+        self._playwright = Stealth(**stealth_options).use_sync(sync_playwright()).start()
 
         browser_type = getattr(self._playwright, self.browser_name, None)
         if browser_type is None:
             raise ValueError(f"Unsupported browser type: {self.browser_name}")
 
-        # Anti-detection launch args
-        launch_args = [
-            "--disable-blink-features=AutomationControlled",
-            "--disable-features=IsolateOrigins,site-per-process",
-            "--disable-infobars",
-            "--no-first-run",
-            "--window-size=1920,1080",
-        ]
-
         launch_errors: list[str] = []
-        launch_attempts: list[dict[str, Any]] = [
-            {"headless": self.headless, "args": launch_args},
-            {"headless": self.headless, "channel": "msedge", "args": launch_args},
-            {"headless": self.headless, "channel": "chrome", "args": launch_args},
-        ]
+        if self.browser_name == "firefox":
+            launch_attempts: list[dict[str, Any]] = [
+                {
+                    "headless": self.headless,
+                    "firefox_user_prefs": {
+                        "dom.webdriver.enabled": False,
+                        "general.useragent.locale": "zh-CN",
+                        "intl.accept_languages": "zh-CN, zh",
+                    },
+                },
+            ]
+        else:
+            # Anti-detection launch args
+            launch_args = [
+                "--disable-blink-features=AutomationControlled",
+                "--disable-features=IsolateOrigins,site-per-process",
+                "--disable-infobars",
+                "--no-first-run",
+                "--window-size=1920,1080",
+            ]
+            launch_attempts = [
+                {"headless": self.headless, "args": launch_args},
+                {"headless": self.headless, "channel": "msedge", "args": launch_args},
+                {"headless": self.headless, "channel": "chrome", "args": launch_args},
+            ]
 
         for launch_kwargs in launch_attempts:
             try:
@@ -106,18 +150,15 @@ class BrowserAdapter:
         w = random.randint(1900, 1940)
         h = random.randint(1060, 1100)
 
-        # Use realistic, recent Chrome user agent
-        chrome_ver = random.choice(["131.0.0.0", "130.0.0.0", "129.0.0.0", "128.0.0.0"])
+        if not self._user_agent:
+            raise RuntimeError("Browser identity not initialized; call open() first")
 
         context_kwargs: dict[str, Any] = {
             "viewport": {"width": w, "height": h},
             "locale": "zh-CN",
             "timezone_id": "Asia/Shanghai",
             "ignore_https_errors": True,
-            "user_agent": (
-                f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                f"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{chrome_ver} Safari/537.36"
-            ),
+            "user_agent": self._user_agent,
         }
         if storage_state is not None:
             context_kwargs["storage_state"] = storage_state

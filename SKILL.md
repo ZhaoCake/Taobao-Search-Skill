@@ -49,6 +49,7 @@ model: "多模态（默认假设支持视觉）"
 
 ```bash
 python scripts/taobao.py session --task-id <自定义ID>
+# 默认使用 Firefox；如需切换：--browser chromium
 ```
 
 首次启动会自动打开浏览器并检查登录状态。如果未登录，会等待用户手动完成登录（弹出浏览器窗口）。
@@ -450,7 +451,8 @@ python scripts/taobao.py session --task-id <ID>
 
 ```bash
 pip install -r requirements.txt
-python -m playwright install chromium
+python -m playwright install firefox
+# 可选：若使用 --browser chromium，再执行 python -m playwright install chromium
 ```
 
 - Python 3.11+

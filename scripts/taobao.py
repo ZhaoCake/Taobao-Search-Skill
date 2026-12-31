@@ -71,6 +71,7 @@ class SessionHandler:
         task_id: str,
         session_state_path: str = _DEFAULT_SESSION_PATH,
         headless: bool = False,
+        browser_name: str = "firefox",
     ) -> None:
         self.task_id = task_id
         self.session_state_path = session_state_path
@@ -81,6 +82,7 @@ class SessionHandler:
         from session_manager import SessionManager
 
         self.browser = BrowserAdapter(
+            browser_name=browser_name,
             headless=headless,
             artifact_dir=_DEFAULT_ARTIFACT_DIR,
         )
@@ -523,6 +525,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--headless", action="store_true", help="Run browser in headless mode"
     )
     session_parser.add_argument(
+        "--browser",
+        choices=["firefox", "chromium", "webkit"],
+        default="firefox",
+        help="Browser backend (default: firefox; chromium requires its own playwright install)",
+    )
+    session_parser.add_argument(
         "--session-state-path",
         default=_DEFAULT_SESSION_PATH,
         help="Session file path",
@@ -573,6 +581,7 @@ def main() -> int:
                 task_id=args.task_id,
                 session_state_path=args.session_state_path,
                 headless=args.headless,
+                browser_name=args.browser,
             )
             handler.run()
         elif args.command == "check-session":
