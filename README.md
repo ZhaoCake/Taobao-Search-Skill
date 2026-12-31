@@ -74,7 +74,7 @@ python scripts/taobao.py session --task-id my-task
 | 命令 | 作用 | 关键返回数据 |
 |------|------|------------|
 | `search` | 搜索商品 | `items[]`（标题/价格/销量/评分/天猫标识） |
-| `open` | 打开商品详情 | `sku_groups[]`（SKU 结构）+ `detail_price` |
+| `open` | 打开商品详情 | `sku_groups[]`（SKU 结构）+ `detail_price`，可选 `ocr` |
 | `select-sku` | 选择 SKU 规格（支持批量） | `final_price` + `selections[]`（选择结果） |
 | `cart-add` | 加入购物车 | `cart_added` + `confirmed` |
 | `cart-view` | 查看购物车 | `cart_item_count` + `items[]` |
@@ -97,7 +97,8 @@ python scripts/taobao.py session --task-id my-task
 ## 功能
 
 - **Session 模式** — 浏览器常驻，通过 stdin/stdout JSON 协议通信，命令间零启动开销
-- **AI 决策驱动** — AI 分析结构化 JSON 数据做决策，截图仅在异常排查时使用
+- **AI 决策驱动** — AI 分析结构化 JSON 数据做决策，截图用于异常排查
+- **详情图 OCR** — 在启动会话的环境中设置 `PADDLEOCR_TOKEN`，发送 `{"cmd":"open","index":0,"ocr":true}`。脚本将最多 10 张商品详情图的公开 URL 提交给 PaddleOCR-VL-1.8，按顺序返回 `data.ocr.images[].text`。每图一个任务，可能消耗免费额度。默认关闭。
 - **批量 SKU 选择** — 一次命令选择多个规格（芯片+内存+硬盘），脚本内部依次执行
 - **风险识别** — AI 用正则匹配标题中的"官换""翻新""后封""二手"等风险词
 - **会话持久化** — 首次人工登录后自动保存 cookies，后续运行跳过登录
@@ -191,6 +192,7 @@ scripts/
 ├── taobao.py                     # CLI 入口（session/check-session/clear-session）
 ├── browser_adapter.py            # 浏览器自动化（搜索/导航/点击/SKU选择/截图/DOM提取/反检测）
 ├── taobao_selectors.py           # 集中化 DOM 选择器
+├── paddle_ocr.py                 # 商品详情图识别
 ├── slider_solver.py              # 验证码求解器（ddddocr + OpenCV 双引擎）
 ├── session_manager.py            # 会话文件 I/O（cookies 持久化）
 ├── session_flow.py               # 会话恢复/捕获编排
@@ -207,7 +209,7 @@ tests/
 
 - Python 3.11+
 - Playwright Chromium
-- 依赖：`playwright>=1.45`、`playwright-stealth>=2.0`、`ddddocr>=1.4`、`opencv-python>=4.8`、`numpy>=1.24`
+- 依赖：`playwright>=1.45`、`playwright-stealth>=2.0`、`ddddocr>=1.4`、`opencv-python>=4.8`、`numpy>=1.24`、`requests>=2.32`
 
 ## License
 

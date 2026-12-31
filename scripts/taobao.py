@@ -213,6 +213,9 @@ class SessionHandler:
         )
 
     def _cmd_open(self, req: dict[str, Any]) -> None:
+        if not isinstance(req.get("ocr", False), bool):
+            self._error("ocr must be a boolean")
+            return
         if not self.items:
             self._error("No search results. Run 'search' first.")
             return
@@ -249,15 +252,12 @@ class SessionHandler:
         self.current_index = index
         self.sku_groups = sku_groups
 
-        self._respond(
-            screenshot=screenshot,
-            page_text=page_text,
-            data={
-                "item": item,
-                "sku_groups": sku_groups,
-                "detail_price": detail_price,
-            },
-        )
+        data = {"item": item, "sku_groups": sku_groups, "detail_price": detail_price}
+        if req.get("ocr"):
+            from paddle_ocr import read_detail_images
+
+            data["ocr"] = read_detail_images(page)
+        self._respond(screenshot=screenshot, page_text=page_text, data=data)
 
     def _cmd_select_sku(self, req: dict[str, Any]) -> None:
         if self.current_index is None:
